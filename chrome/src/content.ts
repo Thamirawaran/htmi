@@ -59,8 +59,9 @@ function currentPage(): Page | null {
   if (parts[2] === "issues" && /^\d+$/.test(parts[3]!)) return { type: "issue", repo, number: Number(parts[3]) };
   if (parts[2] === "pull" && /^\d+$/.test(parts[3]!)) return { type: "pull", repo, number: Number(parts[3]) };
   if (parts[2] === "blob") {
-    // "repo/docs/page.html at branch · owner/repo": GitHub resolves branches that contain slashes for us.
-    const m = /^(.+?) at (.+?) · ([\w.-]+\/[\w.-]+)$/.exec(document.title);
+    // "repo/docs/page.html at branch · owner/repo", with " · GitHub" added for signed-out readers:
+    // GitHub resolves branches that contain slashes for us.
+    const m = /^(.+?) at (.+?) · ([\w.-]+\/[\w.-]+)(?: · GitHub)?$/.exec(document.title);
     if (!m || m[3] !== repo) return null;
     const path = m[1]!.slice(m[1]!.indexOf("/") + 1);
     return HTML_FILE.test(path) ? { type: "file", repo, ref: m[2]!, path } : null;

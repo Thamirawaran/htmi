@@ -32,10 +32,11 @@ GitHub comments.
 
 ## Take the tour
 
-[![The HTMi tour: a vague remark in chat beside a comment pinned to the chart it means](assets/tour.png)](docs/tour.html)
+[![The HTMi tour: a page with a chart, a comment pinned to the chart, and the agent's reply beside it](assets/tour.png)](docs/tour.html)
 
-[`docs/tour.html`](docs/tour.html) explains the rest as an HTMi page: the review loop, what
-happens to a comment after an edit, and what your agent gets. On GitHub with the Chrome
+[`docs/tour.html`](docs/tour.html) explains the rest as an HTMi page, with diagrams and real
+measurements: the review loop, how much less your agent reads, and what happens to comments
+through an agent's edits. On GitHub with the Chrome
 extension it opens as a page you can comment on; without it, GitHub shows its HTML source.
 
 ## Install
