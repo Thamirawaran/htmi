@@ -4,7 +4,7 @@
  * GitHub shows Markdown. An issue or pull request description written as one
  * fenced html block gets Preview and Code the same way. In "Files changed", an
  * HTML file gets Diff and Preview. The preview is the document as authored,
- * built by HTMi's own core in a sandboxed extension page (see viewer.ts);
+ * built by HTMi's own core in a sandboxed extension page (see viewer.ts and host.ts);
  * selecting an element, a passage or part of an image prepares a comment that
  * goes into GitHub's own comment box, and the reviewer posts it there.
  *
@@ -13,16 +13,7 @@
  * posts nothing by itself.
  */
 
-declare const chrome: {
-  runtime: { getURL(path: string): string };
-  storage: {
-    local: {
-      get(key: string): Promise<Record<string, unknown>>;
-      set(items: Record<string, unknown>): Promise<void>;
-      remove(key: string): Promise<void>;
-    };
-  };
-};
+import { startViewer, store, type ViewerMessage } from "./host.js";
 
 interface Description {
   repo: string;
@@ -208,16 +199,14 @@ function addToCommentBox(markdown: string): boolean {
 
 async function deliverPending(page: Page): Promise<void> {
   if (page.type === "file") return;
-  const stored = (await chrome.storage.local.get(PENDING))[PENDING] as
-    | { repo: string; number: number; comments: string[] }
-    | undefined;
+  const stored = (await store.get(PENDING)) as { repo: string; number: number; comments: string[] } | undefined;
   if (!stored || stored.repo !== page.repo || stored.number !== page.number) return;
   // GitHub's own scripts must be listening before the box is filled, or its Comment button stays disabled.
   if (document.readyState !== "complete") await new Promise((r) => window.addEventListener("load", r, { once: true }));
   for (let i = 0; i < 20 && !commentBox(); i++) await new Promise((r) => setTimeout(r, 300));
   await new Promise((r) => setTimeout(r, 1000));
   if (stored.comments.every((c) => addToCommentBox(c))) {
-    await chrome.storage.local.remove(PENDING);
+    await store.remove(PENDING);
     commentBox()?.scrollIntoView({ block: "center" });
     toast(
       `HTMi added ${stored.comments.length} comment${stored.comments.length > 1 ? "s" : ""} to the box below. Press Comment to post.`,
@@ -228,12 +217,10 @@ async function deliverPending(page: Page): Promise<void> {
 /** Keep a prepared comment for an issue or pull request page that has no comment box open here. */
 async function keepForConversation(page: Page, markdown: string): Promise<void> {
   if (page.type === "file") return;
-  const stored = (await chrome.storage.local.get(PENDING))[PENDING] as
-    | { repo: string; number: number; comments: string[] }
-    | undefined;
+  const stored = (await store.get(PENDING)) as { repo: string; number: number; comments: string[] } | undefined;
   const same = stored && stored.repo === page.repo && stored.number === page.number;
   const comments = [...(same ? stored!.comments : []), markdown];
-  await chrome.storage.local.set({ [PENDING]: { repo: page.repo, number: page.number, comments } });
+  await store.set(PENDING, { repo: page.repo, number: page.number, comments });
   toast(
     `HTMi keeps ${comments.length} comment${comments.length > 1 ? "s" : ""} for the Conversation tab; open it to post them.`,
   );
@@ -322,22 +309,19 @@ function mountViewer(
   let source: { repo: string; commit: string } | undefined;
   const files: Record<string, ArrayBuffer> = {};
   const unavailable: string[] = [];
+  let send: (m: object) => void = () => {};
   const build = () =>
-    frame.contentWindow?.postMessage(
-      {
-        type: "htmi:build",
-        ...request,
-        files: { ...((request!.files as Record<string, ArrayBuffer>) ?? {}), ...files },
-        unavailable,
-        handoffTo: target.handoffTo,
-        embed: options.embed,
-        builtAt: new Date().toISOString(),
-      },
-      "*",
-    );
-  async function onMessage(event: MessageEvent) {
-    if (event.source !== frame.contentWindow) return;
-    const m = event.data as {
+    send({
+      type: "htmi:build",
+      ...request,
+      files: { ...((request!.files as Record<string, ArrayBuffer>) ?? {}), ...files },
+      unavailable,
+      handoffTo: target.handoffTo,
+      embed: options.embed,
+      builtAt: new Date().toISOString(),
+    });
+  async function handle(data: ViewerMessage) {
+    const m = data as {
       type?: string;
       paths?: string[];
       message?: string;
@@ -375,8 +359,11 @@ function mountViewer(
       toast(`HTMi could not show this: ${(error as Error).message}`);
     }
   }
+  function onMessage(event: MessageEvent) {
+    if (event.source === frame.contentWindow) void handle(event.data as ViewerMessage);
+  }
   window.addEventListener("message", onMessage);
-  frame.src = chrome.runtime.getURL("viewer.html");
+  send = startViewer(frame, (m) => void handle(m));
   return () => window.removeEventListener("message", onMessage);
 }
 
@@ -404,7 +391,7 @@ function previewBlock(page: Page, target: Target, note: string): HTMLElement {
         toast(prepared.length ? "Enter the issue or pull request number first." : "Prepare a comment first.");
         return;
       }
-      await chrome.storage.local.set({ [PENDING]: { repo: page.repo, number: n, comments: prepared } });
+      await store.set(PENDING, { repo: page.repo, number: n, comments: prepared });
       location.href = `https://github.com/${page.repo}/issues/${n}`;
     });
     bar.append(el("span", { class: "htmi-send" }, "Send prepared comments to"), number, send);

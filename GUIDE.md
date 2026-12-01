@@ -210,6 +210,21 @@ stay inside the fence). Other descriptions are Markdown, Mermaid included.
 Install it as described under [Install](README.md#install). To build it yourself,
 `npm run package:chrome` writes `chrome/dist` and the zip.
 
+**On iPad and iPhone (Safari).** Browsers on iOS and iPadOS cannot load Chrome
+extensions, so HTMi also comes as a userscript for Safari, with the same Preview, pages
+and comment cards. `npm run build:chrome` writes it to `chrome/dist-userscript/htmi.user.js`.
+
+1. Install **Userscripts** (free, open source) from the App Store, open it, and choose a
+   folder for scripts.
+2. Save `htmi.user.js` into that folder with the Files app.
+3. In Settings, Apps, Safari, Extensions, turn on Userscripts and allow it on github.com.
+4. Open a pull request, issue or HTML file on github.com in Safari.
+
+The userscript builds the review page in Safari itself and shows it in a frame where
+nothing runs: HTMi's core removes scripts, frames and event handlers from the page, and
+both github.com's content security policy and the review page's own apply in the frame.
+Comments kept between pages stay in github.com's storage in this browser.
+
 How it stays safe: the extension reads with your own signed-in session, the same
 requests GitHub's pages make (raw files, the description), and asks for no
 permission beyond storage for comments carried between pages. It stores no
