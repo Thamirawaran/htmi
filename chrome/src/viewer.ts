@@ -15,7 +15,7 @@ import { mount, unmountAll } from "./shims/fs.js";
  */
 
 const ROOT = "/repo";
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 
 export interface BuildRequest {
   kind: "file" | "description";

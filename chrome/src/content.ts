@@ -114,7 +114,7 @@ async function readDescription(page: Extract<Page, { type: "issue" | "pull" }>):
     fromTab ??
     ""
   ).trim();
-  // Issue pages carry the body in their page data, for every reader.
+  // Issue pages, and the newer pull request page, carry the body in their page data, for every reader.
   for (const script of document.querySelectorAll<HTMLScriptElement>('script[type="application/json"]')) {
     if (!script.textContent?.includes('"body"')) continue;
     let found: { body: string; title?: string } | null = null;
@@ -122,6 +122,12 @@ async function readDescription(page: Extract<Page, { type: "issue" | "pull" }>):
       (function walk(o: unknown): void {
         if (found || !o || typeof o !== "object") return;
         const r = o as Record<string, unknown>;
+        // The pull request overview page (2026-11) keeps the exact body as its route's descriptionText.
+        const overview = r.pullRequestsOverviewIndexRoute as Record<string, unknown> | undefined;
+        if (page.type === "pull" && overview && typeof overview.descriptionText === "string") {
+          found = { body: overview.descriptionText };
+          return;
+        }
         if (r.number === page.number && typeof r.body === "string" && typeof r.title === "string") {
           found = { body: r.body, title: r.title };
           return;
@@ -178,6 +184,7 @@ function commentBox(): HTMLTextAreaElement | null {
   return (
     document.querySelector<HTMLTextAreaElement>('textarea[name="comment[body]"]') ??
     document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Use Markdown to format your comment"]') ??
+    document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Leave a comment"]') ??
     document.querySelector<HTMLTextAreaElement>("#new_comment_field")
   );
 }
@@ -504,15 +511,26 @@ function setPlain(plain: boolean): void {
 
 // ------------------------------------------------------------------ descriptions: Preview, Code
 
-/** The description's body element, and its html code block when the description is exactly one fenced html block. */
-function htmlDescription(page: Extract<Page, { type: "issue" | "pull" }>): HTMLElement | null {
-  let body: Element | null = null;
+/** The rendered description of this issue or pull request, on either pull request layout. */
+function descriptionBody(page: Extract<Page, { type: "issue" | "pull" }>): Element | null {
   if (page.type === "issue") {
     const viewer = document.querySelector('[data-testid="issue-body-viewer"]');
-    body = viewer ? ([...viewer.querySelectorAll(".markdown-body")].pop() ?? null) : null;
-  } else {
-    body = document.querySelector('[id^="pullrequest-"] .js-comment-body');
+    return viewer ? ([...viewer.querySelectorAll(".markdown-body")].pop() ?? null) : null;
   }
+  // The classic page, then the overview page (2026-11): there the description is the first rendered
+  // Markdown in a reactions card that is not a timeline item (comments are timeline items).
+  return (
+    document.querySelector('[id^="pullrequest-"] .js-comment-body') ??
+    [...document.querySelectorAll('section[class*="floatingReactionsContainer"] .markdown-body')].find(
+      (el) => !el.closest('[data-testid="timeline-item"]'),
+    ) ??
+    null
+  );
+}
+
+/** The description's body element, and its html code block when the description is exactly one fenced html block. */
+function htmlDescription(page: Extract<Page, { type: "issue" | "pull" }>): HTMLElement | null {
+  const body = descriptionBody(page);
   if (!body) return null;
   const blocks = [...body.children].filter((c) => !(c as HTMLElement).dataset.htmi);
   const block = blocks.length === 1 ? (blocks[0] as HTMLElement) : null;
@@ -799,8 +817,7 @@ function integrate(): void {
   else {
     // An HTML description is shown in place; any other description can still be reviewed in the overlay.
     if (integrateDescription(page)) document.querySelectorAll(".htmi-launch").forEach((e) => e.remove());
-    else if (document.querySelector('[data-testid="issue-body-viewer"], [id^="pullrequest-"] .js-comment-body'))
-      launcher(page);
+    else if (descriptionBody(page)) launcher(page);
   }
   if (delivered !== location.pathname) {
     delivered = location.pathname;

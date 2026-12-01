@@ -1,7 +1,7 @@
 {
   "name": "htmi-chrome",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "HTMi on github.com: review HTML files and issue and pull request descriptions as authored pages, and hand comments to GitHub's comment box.",
   "license": "MIT",
   "type": "module",

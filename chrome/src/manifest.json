@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HTMi",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Review HTML files and issue and pull request descriptions on GitHub as rendered pages, and comment on the exact element.",
   "icons": {
     "16": "icons/icon-16.png",
